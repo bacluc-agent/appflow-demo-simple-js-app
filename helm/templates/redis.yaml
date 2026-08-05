@@ -5,7 +5,7 @@ metadata:
 spec:
   parameters:
     service:
-      version: "7.2"
+      version: "8.0"
     size:
       plan: standard-2
   writeConnectionSecretToRef:
