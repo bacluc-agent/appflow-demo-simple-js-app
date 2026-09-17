@@ -17,53 +17,87 @@ jobs:
         IMGNAME: "${{ env.CI_PROJECT_NAME }}"
         REGISTRY: "${{ env.REGISTRY }}"
     - env:
+        APPFLOW_IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
         IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
         NEWLINE: |2+
 
+        SECRETS_JSON: "${{ toJson(secrets) }}"
+        VARS_JSON: "${{ toJson(vars) }}"
       name: k8ify preview
       run: |
-        jq -r 'try to_entries | map("\(.key)=\(.value|tostring|tojson)") | .[]' > .composeenv <<'EOF' ${{ env.NEWLINE }}${{ toJson(vars) }}${{ env.NEWLINE }}EOF
-        jq -r 'try to_entries | map("\(.key)=\(.value|tostring|tojson)") | .[]' >> .composeenv <<'EOF' ${{ env.NEWLINE }}${{ toJson(secrets) }}${{ env.NEWLINE }}EOF
-        docker run -v "${PWD}:/data" -w "/data" --env-file <(env) ghcr.io/vshn/k8ify:latest /bin/k8ify test ${CI_COMMIT_REF_SLUG} --shell-env-file /data/.composeenv --modified-image '${{ env.NAMESPACE }}/${{ env.CI_PROJECT_NAME }}:${{ env.CI_COMMIT_REF_SLUG }}'
+        jq -rn --arg p 'APPFLOW_' '
+          (env),
+          (env.VARS_JSON|fromjson? // {}),
+          (env.SECRETS_JSON|fromjson? // {})
+          | to_entries[]
+          | select(.key | startswith($p))
+          | "\(.key)=\(.value)",
+            "\(.key | sub("^" + $p; ""))=\(.value)"
+        ' > .composeenv
+        docker run -v "${PWD}:/data" -w "/data" ghcr.io/vshn/k8ify:latest /bin/k8ify test ${CI_COMMIT_REF_SLUG} --shell-env-file /data/.composeenv --modified-image '${{ env.NAMESPACE }}/${{ env.CI_PROJECT_NAME }}:${{ env.CI_COMMIT_REF_SLUG }}'
         rm .composeenv
         kubectl diff -f "${PWD}/manifests/" || true
     - env:
+        APPFLOW_IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
         IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
         NEWLINE: |2+
 
+        SECRETS_JSON: "${{ toJson(secrets) }}"
+        VARS_JSON: "${{ toJson(vars) }}"
       name: Helm Chart preview
       run: |
-        jq -n '.env=(env | with_entries(select(.key | startswith("KUBECONFIG_") | not)))' > ${PWD}/helm/env.yaml
-        jq 'select(.!=null)|{vars:.,env:.}' > "${PWD}/helm/vars.yaml" <<'EOF' ${{ env.NEWLINE }}${{ toJson(vars) }}${{ env.NEWLINE }}EOF
-        jq 'select(.!=null)|{secrets:.,env:.}' > "${PWD}/helm/secrets.yaml" <<'EOF' ${{ env.NEWLINE }}${{ toJson(secrets) }}${{ env.NEWLINE }}EOF
-        jq '.env | keys' ${PWD}/helm/env.yaml
-        jq '.env | keys' ${PWD}/helm/vars.yaml
-        jq '.env | keys' ${PWD}/helm/secrets.yaml
+        ENVV=$(jq -n --arg p 'APPFLOW_' 'env | with_entries(select(.key | startswith($p)))')
+        VARS=$(jq -n --arg p 'APPFLOW_' 'env.VARS_JSON | fromjson? // {} |  with_entries(select(.key | startswith($p)))')
+        SECRETS=$(jq -n --arg p 'APPFLOW_' 'env.SECRETS_JSON | fromjson? // {} | with_entries(select(.key | startswith($p)))')
+
+        jq -n --arg p 'APPFLOW_' --argjson e "$ENVV" --argjson v "$VARS" --argjson s "$SECRETS" \
+          '{env: ($e + $v + $s + ($e + $v + $s | with_entries(.key |= ltrimstr($p))))}' > "${PWD}/helm/vars.yaml"
+
+        jq '.env | keys' "${PWD}/helm/vars.yaml"
 
         cp "${KUBECONFIG}" ".github-ci.kubeconfig"
-        docker run -v "${PWD}:/data" -w /data ghcr.io/appuio/helm-v4:latest /bin/bash -c "cp .github-ci.kubeconfig /tmp/github-ci.kubeconfig; chmod 400 /tmp/github-ci.kubeconfig; /bin/helm dependency update /data/helm; HELM_DIFF_USE_UPGRADE_DRY_RUN=true /bin/helm diff upgrade '${CI_COMMIT_REF_SLUG}' /data/helm --namespace '${NAMESPACE}' --values "/data/helm/values.yaml" --values "/data/helm/env.yaml" --values /data/helm/vars.yaml --values /data/helm/secrets.yaml --kubeconfig /tmp/github-ci.kubeconfig --allow-unreleased"
+        sudo chmod -R o+w $(printf '%s/helm' "$PWD")
+        docker run -v "${PWD}:/data" -w /data ghcr.io/appuio/helm-v4:latest /bin/bash -c "cp .github-ci.kubeconfig /tmp/github-ci.kubeconfig; chmod 400 /tmp/github-ci.kubeconfig; /bin/helm dependency update '/data/helm'; HELM_DIFF_USE_UPGRADE_DRY_RUN=true /bin/helm diff upgrade '${CI_COMMIT_REF_SLUG}' '/data/helm' --namespace '${NAMESPACE}' --values '/data/helm/values.yaml' --values '/data/helm/env.yaml' --values '/data/helm/vars.yaml' --kubeconfig /tmp/github-ci.kubeconfig --allow-unreleased"
     - env:
+        APPFLOW_IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
         IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
         NEWLINE: |2+
 
+        SECRETS_JSON: "${{ toJson(secrets) }}"
+        VARS_JSON: "${{ toJson(vars) }}"
       name: k8ify deploy
       run: |
-        jq -r 'try to_entries | map("\(.key)=\(.value|tostring|tojson)") | .[]' > .composeenv <<'EOF' ${{ env.NEWLINE }}${{ toJson(vars) }}${{ env.NEWLINE }}EOF
-        jq -r 'try to_entries | map("\(.key)=\(.value|tostring|tojson)") | .[]' >> .composeenv <<'EOF' ${{ env.NEWLINE }}${{ toJson(secrets) }}${{ env.NEWLINE }}EOF
-        docker run -v "${PWD}:/data" -w "/data" --env-file <(env) ghcr.io/vshn/k8ify:latest /bin/k8ify test ${CI_COMMIT_REF_SLUG} --shell-env-file /data/.composeenv --modified-image '${{ env.NAMESPACE }}/${{ env.CI_PROJECT_NAME }}:${{ env.CI_COMMIT_REF_SLUG }}'
+        jq -rn --arg p 'APPFLOW_' '
+          (env),
+          (env.VARS_JSON|fromjson? // {}),
+          (env.SECRETS_JSON|fromjson? // {})
+          | to_entries[]
+          | select(.key | startswith($p))
+          | "\(.key)=\(.value)",
+            "\(.key | sub("^" + $p; ""))=\(.value)"
+        ' > .composeenv
+        docker run -v "${PWD}:/data" -w "/data" ghcr.io/vshn/k8ify:latest /bin/k8ify test ${CI_COMMIT_REF_SLUG} --shell-env-file /data/.composeenv --modified-image '${{ env.NAMESPACE }}/${{ env.CI_PROJECT_NAME }}:${{ env.CI_COMMIT_REF_SLUG }}'
         rm .composeenv
         kubectl apply -f "${PWD}/manifests/"
     - env:
+        APPFLOW_IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
         IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
         NEWLINE: |2+
 
+        SECRETS_JSON: "${{ toJson(secrets) }}"
+        VARS_JSON: "${{ toJson(vars) }}"
       name: Helm Chart deploy
       run: |
-        jq -n '.env=(env | with_entries(select(.key | startswith("KUBECONFIG_") | not)))' > ${PWD}/helm/env.yaml
-        jq 'select(.!=null)|{vars:.,env:.}' > "${PWD}/helm/vars.yaml" <<'EOF' ${{ env.NEWLINE }}${{ toJson(vars) }}${{ env.NEWLINE }}EOF
-        jq 'select(.!=null)|{secrets:.,env:.}' > "${PWD}/helm/secrets.yaml" <<'EOF' ${{ env.NEWLINE }}${{ toJson(secrets) }}${{ env.NEWLINE }}EOF
+        ENVV=$(jq -n --arg p 'APPFLOW_' 'env | with_entries(select(.key | startswith($p)))')
+        VARS=$(jq -n --arg p 'APPFLOW_' 'env.VARS_JSON | fromjson? // {} |  with_entries(select(.key | startswith($p)))')
+        SECRETS=$(jq -n --arg p 'APPFLOW_' 'env.SECRETS_JSON | fromjson? // {} | with_entries(select(.key | startswith($p)))')
+
+        jq -n --arg p 'APPFLOW_' --argjson e "$ENVV" --argjson v "$VARS" --argjson s "$SECRETS" \
+          '{env: ($e + $v + $s + ($e + $v + $s | with_entries(.key |= ltrimstr($p))))}' > "${PWD}/helm/vars.yaml"
+
         cp "${KUBECONFIG}" ".github-ci.kubeconfig"
-        docker run -v "${PWD}:/data" -w /data ghcr.io/appuio/helm-v4:latest /bin/bash -c "cp .github-ci.kubeconfig /tmp/github-ci.kubeconfig; chmod 400 /tmp/github-ci.kubeconfig; /bin/helm dependency update /data/helm; /bin/helm upgrade --install '${CI_COMMIT_REF_SLUG}' /data/helm --namespace '${NAMESPACE}' --values "/data/helm/values.yaml" --values "/data/helm/env.yaml" --values /data/helm/vars.yaml --values /data/helm/secrets.yaml --kubeconfig /tmp/github-ci.kubeconfig"
+        sudo chmod -R o+w $(printf '%s/helm' "$PWD")
+        docker run -v "${PWD}:/data" -w /data ghcr.io/appuio/helm-v4:latest /bin/bash -c "cp .github-ci.kubeconfig /tmp/github-ci.kubeconfig; chmod 400 /tmp/github-ci.kubeconfig; /bin/helm dependency update /data/helm; /bin/helm upgrade --install '${CI_COMMIT_REF_SLUG}' /data/helm --namespace '${NAMESPACE}' --values '/data/helm/values.yaml' --values '/data/helm/env.yaml' --values '/data/helm/vars.yaml' --kubeconfig /tmp/github-ci.kubeconfig"
 name: Build and deploy to test
 "on":
   push:
