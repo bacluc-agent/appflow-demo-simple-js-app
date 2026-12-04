@@ -12,12 +12,15 @@ runs:
     shell: bash
   - run: |
       echo "NAMESPACE=$(yq '.contexts.0.context.namespace' ${KUBECONFIG})" >> $GITHUB_ENV
+      echo "APPFLOW_NAMESPACE=$(yq '.contexts.0.context.namespace' ${KUBECONFIG})" >> $GITHUB_ENV
       if [ "${{ github.event_name }}" == "delete" ]; then
         REF="$(echo '${{ github.event.ref }}' | sed -e 's,^/ref/[a-z]\+/,,')"
       else
         REF="$(echo '${{ github.ref_name }}')"
       fi
       echo "CI_COMMIT_REF_SLUG=$(echo "${REF}" | sed -e 's/.*/\L&/' -e 's/[^a-z0-9]/-/g' -e 's/^[0-9-]*//' -e 's/-*$//' -e 's/-\+/-/g')" >> $GITHUB_ENV
+      echo "APPFLOW_CI_COMMIT_REF_SLUG=$(echo "${REF}" | sed -e 's/.*/\L&/' -e 's/[^a-z0-9]/-/g' -e 's/^[0-9-]*//' -e 's/-*$//' -e 's/-\+/-/g')" >> $GITHUB_ENV
       echo "CI_PROJECT_NAME=$(echo '${{ github.repository }}' | sed -e 's/^[^\/]\+\///')" >> $GITHUB_ENV
+      echo "APPFLOW_CI_PROJECT_NAME=$(echo '${{ github.repository }}' | sed -e 's/^[^\/]\+\///')" >> $GITHUB_ENV
     shell: bash
   using: composite
