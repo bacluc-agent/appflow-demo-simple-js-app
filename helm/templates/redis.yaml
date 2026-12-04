@@ -4,6 +4,10 @@ metadata:
   name: redis-app1-prod
 spec:
   parameters:
+    monitoring:
+      # VSHN will start repairing the instance when it is broken.
+      # This email gets an early warning that you might react before it really breaks.
+      email: {{ .Values.env.MONITORING_EMAIL }}
     service:
       version: "8.0"
     size:

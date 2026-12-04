@@ -4,6 +4,10 @@ metadata:
   name: mariadb-1
 spec:
   parameters:
+    monitoring:
+      # VSHN will start repairing the instance when it is broken.
+      # This email gets an early warning that you might react before it really breaks.
+      email: {{ .Values.env.MONITORING_EMAIL }}
     security:
       deletionProtection: {{ .Values.env.DELETION_PROTECTION_ENABLED | default true }}
     service:
