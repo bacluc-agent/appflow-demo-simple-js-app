@@ -4,6 +4,8 @@ metadata:
   name: mariadb-1
 spec:
   parameters:
+    security:
+      deletionProtection: {{ .Values.env.DELETION_PROTECTION_ENABLED | default true }}
     service:
       version: "11.8"
       access:

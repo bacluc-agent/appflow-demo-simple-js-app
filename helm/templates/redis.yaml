@@ -8,5 +8,7 @@ spec:
       version: "8.0"
     size:
       plan: standard-2
+    security:
+      deletionProtection: {{ .Values.env.DELETION_PROTECTION_ENABLED | default true }}
   writeConnectionSecretToRef:
     name: redis-creds
