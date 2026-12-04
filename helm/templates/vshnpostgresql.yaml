@@ -1,0 +1,43 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: vshn.appcat.vshn.io/v1
+kind: VSHNPostgreSQL
+metadata:
+  name: {{ .Release.Name }}-database
+  namespace: {{ .Release.Namespace }}
+spec:
+  parameters:
+    backup:
+      schedule: {{ .Values.backup.schedule | quote }}
+      retention: {{ .Values.backup.retention.keepDaily }}
+      deletionProtection: {{ .Values.env.DELETION_PROTECTION_ENABLED | default true }}
+    encryption:
+      enabled: {{ .Values.encryption.enabled }}
+    instances: 1
+    monitoring:
+      # VSHN will start repairing the VSHNPostgreSQL when it is broken.
+      # This email gets an early warning that you might react before it really breaks.
+      email: {{ .Values.env.MONITORING_EMAIL }}
+    maintenance:
+      dayOfWeek: {{ .Values.maintenance.dayOfWeek }}
+      timeOfDay: {{ .Values.maintenance.timeOfDay }}
+    security:
+      deletionProtection: {{ .Values.env.DELETION_PROTECTION_ENABLED | default true }}
+
+    service:
+      majorVersion: "18"
+      access:
+        - user: user
+          writeConnectionSecretToRef:
+            name: postgres-user-creds
+            # Can also be a different namespace
+            namespace: {{ .Release.Namespace }}
+    size:
+      plan: {{ .Values.postgres.plan }}
+      disk: {{ .Values.postgres.disk }}
+      requests:
+        cpu: {{ .Values.postgres.requests.cpu }}
+        memory: {{ .Values.postgres.requests.memory }}
+
+  writeConnectionSecretToRef:
+    name: litellm-db-postgres-creds
+{{- end }}
