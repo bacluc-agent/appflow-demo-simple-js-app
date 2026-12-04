@@ -1,0 +1,30 @@
+backup:
+  # UTC, standard cron. Keep it clear of the maintenance window.
+  schedule: "0 2 * * *"
+  retention:
+    keepDaily: 14
+# If your cluster supports encrypted ssd disk.
+# This is given on e.g., APPUiO
+encryption:
+  enabled: true
+maintenance:
+  # UTC. VSHN patches PostgreSQL inside this window, which implies
+  # a restart. Pick a quiet hour.
+  # For test instances, set it to Wednesday at 09:00: Then you have the most time to fix the problem or pause the update
+  # before the prod instance is updated.
+  dayOfWeek: monday
+  timeOfDay: "23:00:00"
+postgres:
+  enabled: true
+  plan: standard-2
+  disk: 1Gi
+  requests:
+    cpu: 100m
+    memory: 500Mi
+  # Explicitly state the major postgres version you want.
+  majorVersion: 18
+  serviceLevel: besteffort
+  pgSettings:
+    # Forces a WAL segment every 5 minutes, so a restore never trails
+    # reality by more than that even when write traffic is low.
+    archiveTimeout: 300
