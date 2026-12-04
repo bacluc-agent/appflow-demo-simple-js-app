@@ -17,7 +17,10 @@ jobs:
         IMGNAME: "${{ env.CI_PROJECT_NAME }}"
         REGISTRY: "${{ env.REGISTRY }}"
     - env:
+        APPFLOW_CI_COMMIT_REF_SLUG: "${{ env.CI_COMMIT_REF_SLUG }}"
+        APPFLOW_CI_PROJECT_NAME: "${{ env.CI_PROJECT_NAME }}"
         APPFLOW_IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
+        APPFLOW_NAMESPACE: "${{ env.NAMESPACE }}"
         IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
         NEWLINE: |2+
 
@@ -38,7 +41,10 @@ jobs:
         rm .composeenv
         kubectl diff -f "${PWD}/manifests/" || true
     - env:
+        APPFLOW_CI_COMMIT_REF_SLUG: "${{ env.CI_COMMIT_REF_SLUG }}"
+        APPFLOW_CI_PROJECT_NAME: "${{ env.CI_PROJECT_NAME }}"
         APPFLOW_IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
+        APPFLOW_NAMESPACE: "${{ env.NAMESPACE }}"
         IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
         NEWLINE: |2+
 
@@ -59,7 +65,10 @@ jobs:
         sudo chmod -R o+w $(printf '%s/helm' "$PWD")
         docker run -v "${PWD}:/data" -w /data ghcr.io/appuio/helm-v4:latest /bin/bash -c "cp .github-ci.kubeconfig /tmp/github-ci.kubeconfig; chmod 400 /tmp/github-ci.kubeconfig; /bin/helm dependency update '/data/helm'; HELM_DIFF_USE_UPGRADE_DRY_RUN=true /bin/helm diff upgrade 'test' '/data/helm' --namespace '${NAMESPACE}' --values '/data/helm/values.yaml' --values '/data/helm/values.test.yaml' --values '/data/helm/vars.yaml' --kubeconfig /tmp/github-ci.kubeconfig --allow-unreleased"
     - env:
+        APPFLOW_CI_COMMIT_REF_SLUG: "${{ env.CI_COMMIT_REF_SLUG }}"
+        APPFLOW_CI_PROJECT_NAME: "${{ env.CI_PROJECT_NAME }}"
         APPFLOW_IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
+        APPFLOW_NAMESPACE: "${{ env.NAMESPACE }}"
         IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
         NEWLINE: |2+
 
@@ -80,7 +89,10 @@ jobs:
         rm .composeenv
         kubectl apply -f "${PWD}/manifests/"
     - env:
+        APPFLOW_CI_COMMIT_REF_SLUG: "${{ env.CI_COMMIT_REF_SLUG }}"
+        APPFLOW_CI_PROJECT_NAME: "${{ env.CI_PROJECT_NAME }}"
         APPFLOW_IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
+        APPFLOW_NAMESPACE: "${{ env.NAMESPACE }}"
         IMAGE_DIGEST: "${{ steps.build.outputs.IMAGE_DIGEST || 'not built in this job' }}"
         NEWLINE: |2+
 
